@@ -10,12 +10,17 @@ const router = express.Router();
 // @access  Public
 router.get('/', async (req, res) => {
   try {
-    const { category, location, availability, rating, experience } = req.query;
+    const { category, subcategory, location, availability, rating, experience } = req.query;
     let query = {};
 
     // Filter by category
     if (category) {
       query.category = category;
+    }
+
+    // Filter by subcategory
+    if (subcategory) {
+      query.subcategory = subcategory;
     }
 
     // Filter by location

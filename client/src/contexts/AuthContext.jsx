@@ -18,10 +18,12 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('token'))
 
   // Set up axios defaults with base URL
-  const API_BASE_URL = process.env.VITE_API_URL || 'http://localhost:5000'
+  const API_BASE_URL = (import.meta?.env?.VITE_API_URL) || 'http://localhost:5000'
   
   useEffect(() => {
-    axios.defaults.baseURL = API_BASE_URL
+    if (!axios.defaults.baseURL) {
+      axios.defaults.baseURL = API_BASE_URL
+    }
     if (token) {
       axios.defaults.headers.common['x-auth-token'] = token
       loadUser()
@@ -35,8 +37,11 @@ export const AuthProvider = ({ children }) => {
       const res = await axios.get('/api/auth/user')
       setUser(res.data)
     } catch (err) {
-      console.error('Error loading user:', err)
-      logout()
+      // silent auth failure: clear token and user without toast to avoid UI flicker/loops
+      localStorage.removeItem('token')
+      setToken(null)
+      setUser(null)
+      delete axios.defaults.headers.common['x-auth-token']
     } finally {
       setLoading(false)
     }

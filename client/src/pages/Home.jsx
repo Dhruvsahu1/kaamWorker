@@ -39,7 +39,9 @@ const Home = () => {
   const fetchFeaturedWorkers = async () => {
     try {
       const response = await axios.get('/api/workers/top-rated?limit=6')
-      setWorkers(response.data.data || [])
+      const data = response.data
+      const list = Array.isArray(data) ? data : (data?.data || [])
+      setWorkers(Array.isArray(list) ? list : [])
     } catch (error) {
       console.error('Error fetching workers:', error)
       toast.error('Failed to load featured workers')
@@ -103,7 +105,7 @@ const Home = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50">
+    <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 dark:from-secondary-900 dark:via-secondary-900 dark:to-secondary-900">
       {/* Hero Banner */}
       <motion.section 
         className="relative overflow-hidden bg-gradient-to-r from-primary-600 via-primary-700 to-primary-800 text-white"
@@ -230,7 +232,7 @@ const Home = () => {
 
       {/* Features Section */}
       <motion.section 
-        className="py-20 bg-white"
+        className="py-20 bg-white dark:bg-secondary-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
@@ -238,10 +240,10 @@ const Home = () => {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div className="text-center mb-16" variants={itemVariants}>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">
               Why Choose KaamMitra?
             </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+            <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
               We connect you with verified, skilled professionals who deliver quality work and reliable service.
             </p>
           </motion.div>
@@ -266,7 +268,7 @@ const Home = () => {
             ].map((feature, index) => (
               <motion.div 
                 key={index}
-                className="text-center p-6 rounded-xl bg-gradient-to-br from-primary-50 to-accent-50 border border-primary-100"
+                className="text-center p-6 rounded-xl bg-gradient-to-br from-primary-50 to-accent-50 dark:from-secondary-800 dark:to-secondary-800 border border-primary-100 dark:border-secondary-700"
                 variants={itemVariants}
                 whileHover={{ y: -5, scale: 1.02 }}
                 transition={{ duration: 0.3 }}
@@ -274,8 +276,8 @@ const Home = () => {
                 <div className="w-16 h-16 bg-primary-500 rounded-full flex items-center justify-center mx-auto mb-4">
                   <feature.icon className="text-white" size={32} />
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">{feature.title}</h3>
-                <p className="text-gray-600">{feature.description}</p>
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{feature.title}</h3>
+                <p className="text-gray-600 dark:text-gray-300">{feature.description}</p>
               </motion.div>
             ))}
           </div>
@@ -284,7 +286,7 @@ const Home = () => {
 
       {/* Featured Workers */}
       <motion.section 
-        className="py-20 bg-gradient-to-br from-secondary-50 to-white"
+        className="py-20 bg-gradient-to-br from-secondary-50 to-white dark:from-secondary-900 dark:to-secondary-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true }}
@@ -292,10 +294,10 @@ const Home = () => {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div className="text-center mb-16" variants={itemVariants}>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">
               Featured Workers
             </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+            <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
               Top-rated professionals ready to help with your projects
             </p>
           </motion.div>
@@ -309,7 +311,7 @@ const Home = () => {
               {workers.map((worker, index) => (
                 <motion.div 
                   key={worker._id}
-                  className="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100"
+                  className="bg-white dark:bg-secondary-800 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 dark:border-secondary-700"
                   variants={itemVariants}
                   whileHover={{ y: -5, scale: 1.02 }}
                   transition={{ duration: 0.3 }}
@@ -329,17 +331,17 @@ const Home = () => {
                       </div>
                     </div>
                     
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">{worker.name}</h3>
-                    <p className="text-gray-600 mb-3">{worker.description}</p>
+                    <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{worker.name}</h3>
+                    <p className="text-gray-600 dark:text-gray-300 mb-3">{worker.description}</p>
                     
                     <div className="flex items-center gap-2 mb-3">
                       <MapPin className="text-primary-500" size={16} />
-                      <span className="text-sm text-gray-600">{worker.location}</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-300">{worker.location}</span>
                     </div>
                     
                     <div className="flex items-center gap-2 mb-4">
                       <Clock className="text-primary-500" size={16} />
-                      <span className="text-sm text-gray-600">{worker.experienceYears} years experience</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-300">{worker.experienceYears} years experience</span>
                     </div>
                     
                     <div className="flex items-center justify-between">

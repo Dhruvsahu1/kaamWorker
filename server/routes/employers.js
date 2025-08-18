@@ -3,6 +3,8 @@ const { body, validationResult } = require('express-validator');
 const Employer = require('../models/Employer');
 const Worker = require('../models/Worker');
 const auth = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
+const Task = require('../models/Task');
 
 const router = express.Router();
 
@@ -11,12 +13,17 @@ const router = express.Router();
 // @access  Public
 router.get('/', async (req, res) => {
   try {
-    const { category, location, status } = req.query;
+    const { category, subcategory, location, status, urgency } = req.query;
     let query = {};
 
     // Filter by category
     if (category) {
       query.requiredCategory = category;
+    }
+
+    // Filter by subcategory
+    if (subcategory) {
+      query.subcategory = subcategory;
     }
 
     // Filter by location
@@ -27,6 +34,11 @@ router.get('/', async (req, res) => {
     // Filter by status
     if (status) {
       query.status = status;
+    }
+
+    // Filter by urgency
+    if (urgency) {
+      query.urgency = urgency;
     }
 
     const employers = await Employer.find(query)
@@ -96,10 +108,9 @@ router.get('/:id', async (req, res) => {
 });
 
 // @route   POST /api/employers
-// @desc    Create a new employer profile
-// @access  Private
+// @desc    Create a new employer job post
+// @access  Public
 router.post('/', [
-  auth,
   body('name', 'Name is required').not().isEmpty(),
   body('email', 'Please include a valid email').isEmail(),
   body('phone', 'Phone is required').not().isEmpty(),
@@ -126,12 +137,6 @@ router.post('/', [
       preferredTiming
     } = req.body;
 
-    // Check if employer profile already exists for this user
-    const existingEmployer = await Employer.findOne({ user: req.user.id });
-    if (existingEmployer) {
-      return res.status(400).json({ message: 'Employer profile already exists for this user' });
-    }
-
     const newEmployer = new Employer({
       name,
       email,
@@ -142,14 +147,24 @@ router.post('/', [
       jobDescription,
       budget,
       urgency,
-      preferredTiming,
-      user: req.user.id
+      preferredTiming
     });
 
-    const employer = await newEmployer.save();
-    await employer.populate('user', 'name email');
+    // If token provided, attach user to employer post
+    const token = req.header('x-auth-token');
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded?.user?.id) {
+          newEmployer.user = decoded.user.id;
+        }
+      } catch (e) {
+        // ignore invalid token for public posting
+      }
+    }
 
-    res.json(employer);
+    const employer = await newEmployer.save();
+    res.status(201).json({ success: true, data: employer });
   } catch (err) {
     console.error(err.message);
     res.status(500).json({ message: 'Server error' });
@@ -196,6 +211,103 @@ router.put('/:id', [
     if (err.kind === 'ObjectId') {
       return res.status(404).json({ message: 'Employer not found' });
     }
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// @route   PUT /api/employers/:id/status
+// @desc    Update employer post status and sync a task for the owner
+// @access  Conditional (requires owner if employer has user)
+router.put('/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['active', 'inactive', 'pending', 'completed'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+
+    let employer = await Employer.findById(req.params.id);
+    if (!employer) return res.status(404).json({ message: 'Employer not found' });
+
+    // Ownership check if employer has user
+    const token = req.header('x-auth-token');
+    let requesterId = null;
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        requesterId = decoded?.user?.id || null;
+      } catch (e) {}
+    }
+
+    if (employer.user && (!requesterId || employer.user.toString() !== requesterId)) {
+      return res.status(401).json({ message: 'Not authorized' });
+    }
+
+    employer.status = status;
+    await employer.save();
+
+    // Sync task for the owner if present
+    if (employer.user) {
+      const title = `Job: ${employer.requiredCategory} - ${employer.subcategory}`;
+      const description = employer.jobDescription || `Location: ${employer.location}`;
+      const statusMap = {
+        active: 'pending',
+        pending: 'pending',
+        inactive: 'cancelled',
+        completed: 'completed'
+      };
+      const taskStatus = statusMap[status] || 'pending';
+
+      let task = await Task.findOne({ user: employer.user, title });
+      if (!task) {
+        task = new Task({
+          user: employer.user,
+          title,
+          description,
+          status: taskStatus,
+          priority: 'medium',
+          category: 'job'
+        });
+      } else {
+        task.status = taskStatus;
+        if (taskStatus === 'completed') task.completedAt = new Date();
+      }
+      await task.save();
+    }
+
+    res.json({ success: true, data: employer });
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// @route   POST /api/employers/:id/start
+// @desc    Worker starts a task: marks employer post in-progress and creates a task for current user
+// @access  Private
+router.post('/:id/start', auth, async (req, res) => {
+  try {
+    const employer = await Employer.findById(req.params.id);
+    if (!employer) return res.status(404).json({ message: 'Employer not found' });
+
+    employer.status = 'pending'; // keep employer post active for others
+    await employer.save();
+
+    const title = `Job: ${employer.requiredCategory} - ${employer.subcategory}`;
+    const description = employer.jobDescription || `Location: ${employer.location}`;
+
+    const task = new Task({
+      user: req.user.id,
+      title,
+      description,
+      status: 'in-progress',
+      priority: 'medium',
+      category: 'job'
+    });
+    await task.save();
+
+    res.status(201).json({ success: true, data: { employer, task } });
+  } catch (err) {
+    console.error(err.message);
     res.status(500).json({ message: 'Server error' });
   }
 });

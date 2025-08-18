@@ -24,7 +24,21 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/kaamMitra
   useNewUrlParser: true,
   useUnifiedTopology: true,
 })
-.then(() => console.log('✅ Connected to MongoDB'))
+.then(async () => {
+  console.log('✅ Connected to MongoDB')
+  // Ensure legacy unique index on Employer.email is removed (if present)
+  try {
+    const Employer = require('./models/Employer')
+    const indexes = await Employer.collection.indexes()
+    const emailIndex = indexes.find(idx => idx.name === 'email_1')
+    if (emailIndex && emailIndex.unique) {
+      await Employer.collection.dropIndex('email_1')
+      console.log('🧹 Dropped unique index on Employer.email')
+    }
+  } catch (e) {
+    // ignore if collection not created yet or index missing
+  }
+})
 .catch(err => console.error('❌ MongoDB connection error:', err));
 
 // Routes

@@ -16,14 +16,18 @@ import Profile from './pages/Profile'
 function App() {
   return (
     <AuthProvider>
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50 dark:bg-secondary-900">
         <Navbar />
         <main>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/worker-register" element={<WorkerRegister />} />
+            <Route path="/worker-register" element={
+              <PrivateRoute>
+                <WorkerRegister />
+              </PrivateRoute>
+            } />
             <Route path="/employer-job-post" element={<EmployerJobPost />} />
             <Route path="/workers" element={<WorkersList />} />
             <Route path="/dashboard" element={

@@ -52,7 +52,7 @@ const WorkerRegister = () => {
         skills: data.skills ? data.skills.split(',').map(skill => skill.trim()) : []
       })
 
-      if (response.data.success) {
+      if (response.status === 201 || response.data?.success || response.data?._id) {
         toast.success('Worker profile created successfully!')
         reset()
         setSelectedCategory('')
